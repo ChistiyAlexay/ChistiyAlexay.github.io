@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Учебное меню C++</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.2/p5.min.js"></script>
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  height:100%;
+  width:100%;
+  overflow:hidden;
+  font-family:"Bahnschrift",sans-serif;
+  transition:background .3s,color .3s;
+}
+
+/* === ТЕМЫ === */
+body.dark{ background:#0b1220; color:#f0f0f0; }
+body.light{ background:#f0f0f0; color:#1a1a1a; }
+body.pink{ background:#ffd9f6; color:#4b003b; }
+
+/* === Кнопка переключения темы === */
+#themeToggle{
+  position:fixed;
+  top:25px;
+  right:25px;
+  background:rgba(255,255,255,0.1);
+  border:1px solid rgba(255,255,255,0.2);
+  border-radius:50%;
+  font-size:22px;
+  cursor:pointer;
+  width:55px;
+  height:55px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:99999;
+  transition:all .3s;
+}
+#themeToggle:hover{ transform:scale(1.1); }
+
+/* === ПАНЕЛЬ КОДА === */
+#panel{
+  position:fixed;
+  left:8%;
+  right:8%;
+  bottom:-110%;
+  height:70%;
+  max-height:1700px;
+  background:linear-gradient(180deg,#0b1220 0%,#08101a 100%);
+  border-radius:22px;
+  box-shadow:0 30px 80px rgba(0,0,0,0.7);
+  border:1px solid rgba(255,255,255,0.03);
+  overflow:hidden;
+  transition:bottom .35s cubic-bezier(.2,.9,.2,1);
+  display:flex;
+  flex-direction:column;
+  z-index:9999;
+}
+body.light #panel{
+  background:linear-gradient(180deg,#ffffff 0%,#dfe6f0 100%);
+  border:1px solid #ccc;
+  color:#111;
+}
+body.pink #panel{
+  background:linear-gradient(180deg,#ffcce8 0%,#ff99cc 100%);
+  color:#4b003b;
+}
+
+/* Заголовок панели */
+#panelHeader{
+  font-size:34px;
+  font-weight:600;
+  padding:24px 30px 16px;
+  border-bottom:1px solid rgba(255,255,255,0.08);
+}
+body.light #panelHeader{ border-color:#ccc; }
+body.pink #panelHeader{ border-color:#e96cb6; }
+
+/* Тело панели */
+#panelBody{
+  flex:1;
+  overflow-y:auto;
+  padding:25px;
+  font-family:"Consolas","Courier New",monospace;
+  white-space:pre-wrap;
+  font-size:26px;
+  line-height:1.5em;
+  color:#a0ffe6;
+}
+body.light #panelBody{ color:#2b2b2b; }
+body.pink #panelBody{ color:#660044; }
+
+/* Подсветка синтаксиса */
+.keyword{ color:#4cc9f0; }
+.func{ color:#f72585; }
+.comment{ color:#888; }
+.number{ color:#ffd166; }
+
+/* Кнопка закрытия */
+#closeBtn{
+  position:absolute;
+  top:14px;
+  right:22px;
+  font-size:42px;
+  cursor:pointer;
+  color:#fff;
+  transition:.2s;
+}
+body.light #closeBtn{ color:#222; }
+body.pink #closeBtn{ color:#4b003b; }
+#closeBtn:hover{ transform:scale(1.2); }
+
+/* Класс открытия панели */
+#panel.open{ bottom:6%; }
+</style>
+</head>
+
+<body class="dark">
+<div id="themeToggle" onclick="toggleTheme()">🎨</div>
+<div id="panel">
+  <div id="closeBtn" onclick="closePanel()">×</div>
+  <div id="panelHeader">Тема</div>
+  <div id="panelBody"></div>
+</div>
+
+<script>
+let buttons=[];
+let topics={};
+let curTheme=0;
+const themes=['dark','light','pink'];
+
+function setup(){
+  createCanvas(1080,2340);
+  textFont('Bahnschrift');
+  textAlign(CENTER,CENTER);
+  rectMode(CENTER);
+  noStroke();
+  initButtons();
+  topics=createTopics();
+}
+
+function draw(){
+  clear();
+  background(getBackground());
+  for(let b of buttons){
+    fill(getButtonColor());
+    rect(b.x,b.y,b.w,b.h,30);
+    drawMultilineText(b.label,b.x,b.y,b.w-40);
+  }
+}
+
+/* === Красивая отрисовка текста с переносом === */
+function drawMultilineText(str, x, y, boxWidth){
+  textSize(36);
+  textLeading(44);
+  let words=str.split(" ");
+  let lines=[""];
+  for(let w of words){
+    let current=lines[lines.length-1];
+    if(textWidth(current+" "+w)>boxWidth){
+      lines.push(w);
+    } else {
+      lines[lines.length-1]=(current+" "+w).trim();
+    }
+  }
+  let totalH=lines.length*44;
+  let startY=y-totalH/2+22;
+  fill(getTextColor());
+  for(let i=0;i<lines.length;i++){
+    text(lines[i],x,startY+i*44);
+  }
+}
+
+/* === Создание кнопок === */
+function initButtons(){
+  let names=[
+    "Предполётная подготовка","Прочие плюшки","Переменные",
+    "Массивы","Функции","Создание своих функций",
+    "Циклы","Операции","Работа с файлами"
+  ];
+  let cols=3, rows=3;
+  let w=300, h=230;
+  let startX=width/2-(cols-1)*(w+40)/2;
+  let startY=height/2-(rows-1)*(h+60)/2;
+  let i=0;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      buttons.push({
+        x:startX+c*(w+40),
+        y:startY+r*(h+60),
+        w:w,
+        h:h,
+        label:names[i++]
+      });
+    }
+  }
+}
+
+/* === Цвета под темы === */
+function getBackground(){
+  if(themes[curTheme]==='light') return color('#f0f0f0');
+  if(themes[curTheme]==='pink') return color('#ffd9f6');
+  return color('#0b1220');
+}
+function getButtonColor(){
+  if(themes[curTheme]==='light') return color(200,210,230);
+  if(themes[curTheme]==='pink') return color('#ffb6e5');
+  return color(30,40,70);
+}
+function getTextColor(){
+  if(themes[curTheme]==='light') return color(20,20,20);
+  if(themes[curTheme]==='pink') return color(75,0,60);
+  return color(255);
+}
+
+/* === Обработка нажатий === */
+function mousePressed(){
+  for(let b of buttons){
+    if(mouseX>b.x-b.w/2 && mouseX<b.x+b.w/2 && mouseY>b.y-b.h/2 && mouseY<b.y+b.h/2){
+      openPanel(b.label);
+    }
+  }
+}
+
+/* === Панель === */
+function openPanel(title){
+  let p=document.getElementById('panel');
+  document.getElementById('panelHeader').innerText=title;
+  let body=document.getElementById('panelBody');
+  let t=topics[toKey(title)];
+  if(t) body.innerHTML=highlightCode(t.code);
+  else body.innerHTML="// нет данных//ладно, есть";
+  p.classList.add('open');
+}
+function closePanel(){
+  document.getElementById('panel').classList.remove('open');
+}
+
+/* === Темы === */
+function toggleTheme(){
+  curTheme=(curTheme+1)%themes.length;
+  document.body.className=themes[curTheme];
+}
+
+/* === Подсветка === */
+function highlightCode(code){
+  return code
+    .replace(/(\/\/.*)/g,'<span class="comment">$1</span>')
+    .replace(/\b(int|float|double|if|else|for|while|return|void|auto|std|string|char)\b/g,'<span class="keyword">$1</span>')
+    .replace(/([a-zA-Z_]\w*)\(/g,'<span class="func">$1</span>(')
+    .replace(/([0-9]+)/g,'<span class="number">$1</span>');
+}
+
+/* === Тексты тем === */
+function createTopics(){
+  return {
+    'предполётная подготовка':{code:`// Проверка компилятора
+#include <iostream>
+int main(){
+  std::cout << "Программа готова к полёту!\\n";
+  return 0;
+}`},
+    'прочие плюшки':{code:`// Пример использования auto и range-based for
+#include <vector>
+#include <iostream>
+int main(){
+  std::vector<int> v = {1,2,3,4};
+  for(auto x : v) std::cout << x << " ";
+  return 0;
+}`},
+    'переменные':{code:`int a = 10;
+float b = 3.14;
+std::string name = "Alex";`},
+    'массивы':{code:`int arr[5] = {1,2,3,4,5};
+for(int i=0;i<5;i++)
+  std::cout << arr[i] << " ";`},
+    'функции':{code:`int sum(int a,int b){
+  return a+b;
+}
+int main(){
+  std::cout<<sum(3,4);
+}`},
+    'создание своих функций':{code:`void hello(std::string name){
+  std::cout<<"Привет, "<<name<<"!\\n";
+}
+int main(){
+  hello("Мир");
+}`},
+    'циклы':{code:`for(int i=0;i<5;i++){
+  std::cout<<i<<" ";
+}
+int j=0;
+while(j<5){
+  std::cout<<j++;
+}`},
+    'операции':{code:`int a=5,b=2;
+std::cout<<"Сумма: "<<a+b<<"\\n";
+std::cout<<"Разность: "<<a-b<<"\\n";
+std::cout<<"Произведение: "<<a*b<<"\\n";
+std::cout<<"Деление: "<<a/(float)b<<"\\n";`},
+    'работа с файлами':{code:`#include <fstream>
+#include <string>
+int main(){
+  std::ofstream fout("data.txt");
+  fout<<"Hello file!\\n";
+  fout.close();
+  std::ifstream fin("data.txt");
+  std::string line;
+  while(std::getline(fin,line))
+    std::cout<<line<<"\\n";
+  return 0;
+}`}
+  };
+}
+
+/* === Вспомогательное === */
+function toKey(str){ return str.toLowerCase().replaceAll("ё","е"); }
+</script>
+</body>
+</html>
