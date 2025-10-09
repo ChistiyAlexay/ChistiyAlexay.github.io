@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>ChistiyCppShpora</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.2/p5.min.js"></script>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  font-family: "Bahnschrift", sans-serif;
+  transition: background .3s, color .3s;
+}
+body.dark { background: #0b1220; color: #f0f0f0; }
+body.light { background: #f0f0f0; color: #1a1a1a; }
+body.pink { background: #ffd9f6; color: #4b003b; }
+
+#themeToggle {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 50%;
+  font-size: 22px;
+  cursor: pointer;
+  width: 55px;
+  height: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  transition: all .3s;
+}
+#themeToggle:hover { transform: scale(1.1); }
+
+#panel {
+  position: fixed;
+  left: 5%;
+  right: 5%;
+  bottom: -110%;
+  height: 70%;
+  background: linear-gradient(180deg, #0b1220 0%, #08101a 100%);
+  border-radius: 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  transition: bottom .35s cubic-bezier(.2, .9, .2, 1);
+  display: flex;
+  flex-direction: column;
+  z-index: 9999;
+  pointer-events: none;
+}
+#panel.open {
+  bottom: 8%;
+  pointer-events: auto;
+}
+body.light #panel {
+  background: linear-gradient(180deg, #ffffff 0%, #dfe6f0 100%);
+  border: 1px solid #ccc;
+  color: #111;
+}
+body.pink #panel {
+  background: linear-gradient(180deg, #ffcce8 0%, #ff99cc 100%);
+  color: #4b003b;
+}
+
+#panelHeader {
+  font-size: 5vw;
+  font-weight: 600;
+  padding: 24px 30px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+body.light #panelHeader { border-color: #ccc; }
+body.pink #panelHeader { border-color: #e96cb6; }
+
+#panelBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 25px;
+  font-family: "Consolas", "Courier New", monospace;
+  white-space: pre-wrap;
+  font-size: clamp(14px, 3vw, 24px);
+  line-height: 1.5em;
+  color: #a0ffe6;
+}
+body.light #panelBody { color: #2b2b2b; }
+body.pink #panelBody { color: #660044; }
+
+.keyword { color: #4cc9f0; }
+.func { color: #f72585; }
+.comment { color: #888; }
+.number { color: #ffd166; }
+
+#closeBtn {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  font-size: 42px;
+  cursor: pointer;
+  color: #fff;
+  transition: .2s;
+}
+body.light #closeBtn { color: #222; }
+body.pink #closeBtn { color: #4b003b; }
+#closeBtn:hover { transform: scale(1.2); }
+
+@media (max-width: 768px) {
+  #panel {
+    left: 3%;
+    right: 3%;
+    height: 80%;
+    border-radius: 16px;
+  }
+  #panelHeader { font-size: 7vw; }
+  #themeToggle { width: 50px; height: 50px; font-size: 20px; }
+}
+</style>
+</head>
+<body class="dark">
+<div id="themeToggle" onclick="toggleTheme()">🎨</div>
+<div id="panel">
+  <div id="closeBtn" onclick="closePanel()">×</div>
+  <div id="panelHeader">Тема</div>
+  <div id="panelBody"></div>
+</div>
+
+<script>
+let buttons=[],topics={},curTheme=0;
+const themes=['dark','light','pink'];
+let isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+function setup(){
+  createCanvas(windowWidth, windowHeight);
+  textFont('Bahnschrift');
+  textAlign(CENTER,CENTER);
+  rectMode(CENTER);
+  noStroke();
+  initButtons();
+  topics=createTopics();
+}
+function draw(){
+  clear();
+  textAlign(CENTER,CENTER);
+  background(getBackground());
+  for(let b of buttons){
+    fill(getButtonColor());
+    rect(b.x,b.y,b.w,b.h,30);
+    drawMultilineText(b.label,b.x,b.y+(isMobile?-1:0),b.w-40);
+  }
+}
+function windowResized(){
+  resizeCanvas(windowWidth,windowHeight);
+  buttons=[];
+  initButtons();
+}
+function drawMultilineText(str,x,y,boxWidth){
+  textSize(min(width,height)/30);
+  textLeading(textSize()*1.2);
+  let words=str.split(" ");
+  let lines=[""];
+  for(let w of words){
+    let current=lines[lines.length-1];
+    if(textWidth(current+" "+w)>boxWidth) lines.push(w);
+    else lines[lines.length-1]=(current+" "+w).trim();
+  }
+  let totalH=lines.length*textLeading();
+  let startY=y-totalH/2+textLeading()/2;
+  fill(getTextColor());
+  for(let i=0;i<lines.length;i++) text(lines[i],x,startY+i*textLeading());
+}
+function initButtons(){
+  let names=[
+    "Предполетная подготовка","Прочие плюшки","Переменные",
+    "Массивы","Функции","Создание своих функций",
+    "Циклы","Операции","Работа с файлами"
+  ];
+  let cols=3,rows=3;
+  let w=width/4,h=height/8;
+  let startX=width/2-(cols-1)*(w+40)/2;
+  let startY=height/2-(rows-1)*(h+50)/2;
+  let i=0;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      buttons.push({x:startX+c*(w+40),y:startY+r*(h+50),w:w,h:h,label:names[i++]});
+    }
+  }
+}
+function getBackground(){
+  if(themes[curTheme]==='light')return color('#f0f0f0');
+  if(themes[curTheme]==='pink')return color('#ffd9f6');
+  return color('#0b1220');
+}
+function getButtonColor(){
+  if(themes[curTheme]==='light')return color(200,210,230);
+  if(themes[curTheme]==='pink')return color('#ffb6e5');
+  return color(30,40,70);
+}
+function getTextColor(){
+  if(themes[curTheme]==='light')return color(20,20,20);
+  if(themes[curTheme]==='pink')return color(75,0,60);
+  return color(255);
+}
+function mousePressed(){
+  let panel=document.getElementById('panel');
+  if(panel.classList.contains('open'))return;
+  for(let b of buttons){
+    if(mouseX>b.x-b.w/2&&mouseX<b.x+b.w/2&&mouseY>b.y-b.h/2&&mouseY<b.y+b.h/2){
+      openPanel(b.label);
+    }
+  }
+}
+function openPanel(title){
+  let p=document.getElementById('panel');
+  document.getElementById('panelHeader').innerText=title;
+  let body=document.getElementById('panelBody');
+  let t=topics[toKey(title)];
+  body.innerHTML=t?highlightCode(t.code):"// нет данных";
+  p.classList.add('open');
+}
+function closePanel(){
+  document.getElementById('panel').classList.remove('open');
+}
+function toggleTheme(){
+  curTheme=(curTheme+1)%themes.length;
+  document.body.className=themes[curTheme];
+}
+function highlightCode(code){
+  return code
+  .replace(/(\/\/.*)/g,'<span class="comment">\$1</span>')
+  .replace(/\b(int|float|double|if|else|for|while|return|void|auto|std|string|char)\b/g,'<span class="keyword">\$1</span>')
+  .replace(/([a-zA-Z_]\w*)\(/g,'<span class="func">\$1</span>(')
+  .replace(/([0-9]+)/g,'<span class="number">\$1</span>');
+}
+function createTopics(){
+  return {
+    'предполетная подготовка':{code:`#include &lt;time.h&gt; //Нужно импортировать библиотеку, если дало ошибку в srand(time(NULL));
+#include &lt;sstream&gt; //Импорт, чтобы использовать stringstream
+using namespace std; //избегать std, то есть вместо std::string будет string
+`},
+    'прочие плюшки':{code:`setlocale(LC_ALL, "RU"); //использовать русский
+//Использование ссылок в виде '&' помогает использовать меньше памяти
+//Пример:
+int x = 5;
+int y = x;
+//Тут мы используем 2*4=8 байт. А если сделать ссылку на переменную x вот так, то
+int x = 5;
+int &y = x;
+//Теперь x - 4 байта, а y почти ничего не весит
+}
+`},
+    'переменные':{code:`short num1 = 0; //Весит 2 byte, от –32 768 до 32 767
+int num2 = 0; //Весит 4 byte, −2 147 483 648 до 2 147 483 647
+long num3 = 0; //Весит 8 byte, от −9 223 372 036 854 775 808 до +9 223 372 036 854 775 807
+
+//unsigned - без отрицательных чисел, но зато положительных в два раза больше
+unsigned long num4 = 0; //Без отрицательных чисел, Весит 8 byte, от 0 до +9 223 372 036 854 775 807*2
+
+char mun = 'h' - выведется h,
+char num = 65 - выведется A
+string = "";
+bool value = false; равно bool value = 0;
+
+---Структуры данных
+
+struct Tree {
+  string name;
+  int glob;
+  float yup;
+  bool is_active;
+};
+//Это структура данных. Объявляется вне int main. Чтобы её прочитать, уже в самой int main нужно:
+Tree derevo;
+derevo.name = "hi";
+derevo.glob = 64;
+//и так далее. Вот пример выовда в консольк структуры
+
+#include &lt;iostream&gt;
+using namespace std;
+
+struct Tree1 {
+  string name = "Alexay";
+  int glob = 64;
+  float yup = 14.88;
+  bool is_active = true;
+}; //Задаём структуру
+
+int main()
+{
+  setlocale(LC_ALL, "RU");
+  Tree1 derevo; //Объявляем объект структуры
+  cout << derevo.glob << endl << derevo.name << endl << derevo.yup << endl << derevo.is_active; //Получаем данные и выводим
+  return 0;
+}
+
+//В структурах можно создавать функции void, которые будуь причастны к элементам. Это не имеет сильного смысла, по-этому писать не стану
+
+//Перевод int и float в string бывает полезен. Смотри пункт предполётная подготовка, т.к. нам нужен stringstream
+//Добустим, есть две переменные
+string st = "privet";
+int st1 = 2;
+//И мы хотим сделать вывод суммы как string, чтобы получилось privet2.
+cout << st + st1 << endl;
+//Но такая конструкция не подойдёт. А подойдёт вот такая. Код с примером:
+#include &lt;iostream&gt;
+#include &lt;sstream&gt;
+using namespace std;
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    string st = "privet";
+    int st1 = 2;
+
+    stringstream ss;
+    ss << st << st1; //Присваиваем к объекту ss переменную st и st1
+    cout << ss.str() << endl; //выводим всё
+}
+//В консоли будет privet2
+
+`},
+    'массивы':{code:`//1)Одномерные (одни квадратные скобки) [n] | n - количество ячеек в массиве
+int numbers[5] = {1, 2, 3, 4, 5};
+float numbers1[2] = {1.2, 3.1415926535};
+std::string words[3] = {"Slovo1", "Slovo2", "Slovo3"};
+//Остальные массивы не так сильно нужны, но
+bool massiv[3] = {false, true, false}; //Можно испльзовать { 1, 0, 1 };
+char chariki[3] = { '1', 'h', 65 };
+//2)Многомерные (две и более квадратные скобки)
+
+int matr[3][2]{
+    {3, 2},
+    {-4, 15},
+    {1488, 52}
+}; //<-Точку с запятой не забывать
+//Чтобы обратится к такому массиву, например вывести 52, нужно прописать как-будто координаты матрицы, в нашем случае
+cout << matr[2][1];, т.к.
+    {3, 2}, - 0
+    {-4, 15}, - 1
+    {1488, 52} - 2
+    0       1
+
+//3)Динамические массивы. Стандартный int занимает 4 байта. Это не много. Но если массив будет допустим int mass[300000], то это уже 1,14 мб. Такие большие массивы можно использовать, например, для хранения координат, самый яркий пример - майнкрафт.
+//Данный тип массивов подразумевает удаление себя из памяти после того, как он перестаёт быть нужным. Выглядит так: (* перед названием обязательна)
+int *nums = new int[n]; //где n - количество элементов в массиве, как и в int mass[n]
+//Задавать элементы так:
+int *nums = new int[5] {10, 45, 32, 1488, 52};
+//или так:
+nums[0] = 42;
+//Т.к. память чистить нужно, чистится она так: delete название массива;
+delete[] nums; И массива больше нет
+
+//Пример использования:
+//Тасовка и раздача карт с помощью рандома и массивов
+#include &lt;iostream&gt;
+using namespace std;
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    string arr1[4] = { "Крести", "Черви", "Бубни", "Вини" }; //Масти
+    string arr2[9] = { "6", "7", "8", "9", "10", "валет", "дама", "король", "тууз" }; //Карты
+    string arr3[36]; //Массив всех карт
+    int arr4[36]; //Массив перемешанных номеров
+    string arr5[36]; //Массив перемешанных карт
+    int idx1 = 0;
+    int n = sizeof(arr4) / sizeof(arr4[0]);
+    int* result; //объявляем переменную результата проверки, со звёздочкой, пока что сам хз зачем она
+    for (int i = 0; i < 4; i++) {
+        for(int j = 0; j < 9; j++) {
+            arr3[idx1] = arr1[i] + " " + arr2[j]; //Добавляем в массив карты
+            idx1++; //Создадим переменную idx1, чтобы небыло косяков, и прибавляем по единичке за раз
+        }
+    }
+    srand(time(NULL));//Объявляем, что нам пофиг на время
+    int idx2; //рандомный индекс массива
+    for (int i = 0; i < 35;) { //обрати внимание, i++ здесь нет
+        idx2 = 0 + rand() % 35; // генерируем рандомный индекс
+        result = find(arr4, arr4 + n, idx2); //проверяем, есть ли уже такой в массиве
+        if (result != arr4 + n) {
+            continue; //Если обнаруживаем, что такое число уже есть в массиве перемешанных номеров, то начинаем цикл с начала. Это есть в шпаргалке в разделе циклы
+        }
+        else {
+            arr4[i] = idx2; //если индекс уникален, то заносим в массив
+            i++;//прибавляем к i еденичку в случае, если условия выполнены
+        }
+    }
+    for (int i = 0; i < 35; i++) {
+        arr5[i] = arr3[arr4[i]]; //Задаём карты в массив
+    }
+
+    int cheloveki = 4; //Скольким людям раздать
+    int kart = 3; //По сколько раздать
+    int idx5 = 0; //Индекс, чтобы брать сверху
+    for (int i = 1; i < cheloveki+1; i++) {
+        for (int j = 1; j < kart+1; j++) {
+            cout << arr5[idx5] << endl; //раздача по индексу
+            idx5++;
+        }
+        cout << endl;
+    }
+
+    return 0;
+}
+`},
+    'создание своих функций':{code:`
+//Зачем это нужно. Представим, что нужно сделать что-то много раз с разными значениями. Писать всё это вручную - долго. Для этого есть void. Пример:
+
+#include &lt;iostream&gt;
+using namespace std;
+
+void myprint(string chtoto) { //Мы создаём функцию myprint. В её скобках можно написать переменную, которая будет использоваться в функции как что-то заданное.
+    cout << chtoto; //Вывод
+}
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    myprint("hello");//Вызываем функцию и задаём переменную
+
+    return 0;
+}
+
+//Ещё один пример. Сложение двух значений
+
+#include &lt;iostream&gt;
+using namespace std;
+
+void calc(int num1, int num2) { //Готовимся принимать переменные
+int result = num1 + num2; //Складываем принятое
+    cout << result; //Выводим результат
+}
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    calc(45, 63); //Вызываем функцию, задавая переменные.
+
+    return 0;
+}
+//Этот метод полезен в написании сложных кодов. Например, в коде моей метеостанции есть функция на 3твщ строк для вовода логотипа. Там как раз использовалась выносная
+//переменная (Здесь num1 и num2 calc(int num1, int num2)). Благодаря выносной переменной можно спокойно выводить логотип где хочешь. Вот отрывок кода:
+void printHum(int xhum, int yhum) {
+  tft.drawPixel(xhum + 0, yhum + 0, 0x061c);
+  tft.drawPixel(xhum + 1, yhum + 0, 0x061c);
+ ...
+ И ещё куча всего. Здесь вывод иконки влажности. Лень искать логотип
+void digit(int num, int x, int y) {
+switch (num) {
+    case 0: zero(x, y); break; //Пример использования switch + функция void
+    case 1: one(x, y); break;
+    case 2: two(x, y); break;
+    case 3: three(x, y); break;
+    case 4: four(x, y); break;
+    case 5: five(x, y); break;
+    case 6: six(x, y); break;
+    case 7: seven(x, y); break;
+    case 8: eight(x, y); break;
+    case 9: nine(x, y); break;
+  }
+  yield();
+}
+И вызов digit(num, cursorX + 30, y); //с очередными переменными
+
+Важный момент
+
+#include &lt;iostream&gt;
+using namespace std;
+
+void prt(string str) {
+    cout << str;
+}
+void prt(int str) {
+    cout << str;
+}
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    prt(45); //тут я хочу вывести 45 в функции, которая string, но никто не запрещает добавить функцию с тем-же наванием на базе int для вывода
+    return 0;
+}
+
+
+`},
+    'циклы':{code:`//Структура цикла while "пока не"
+
+int j = 0;
+while (j < 60) {
+    cout << j << endl;
+    j++;
+}
+
+//Структура цикла for (Можно использовать ++i и i++, оно выполняет одинакоую функцию прибавления на 1. Просто мне роднее писать i++)
+
+for(int i = 0; i < 10; i++){
+    cout << i << endl;
+}
+
+//Приколюха цикла for. Если в сравнении написать break, то мы выёдем из цикла.
+    for (int i = 0; i < 10; i++) {
+        cout << i << endl;
+        if (i == 5) {
+            break; //Выходим
+        }
+    }
+//Здесь будут выведены числа от 0 до 5, а не до 10
+
+//Ещё одна приколюха. Если прописать continue, то мы пропустим оставшийся код
+    for (int i = 0; i < 10; i++) {
+        cout << i << endl;
+        if (i == 4) {
+            continue;//Всё что дальше - игнорим. Вывод будет такой: (Ниже)
+        }
+        cout << "Вывелось: " << i << endl << endl;
+    }
+//Вывод функции:
+.....
+3
+Вывелось: 3
+
+4 // Опа. Четвёрку не вывели. Это всё continue
+5
+Вывелось: 5
+
+6
+Вывелось: 6
+
+7
+Вывелось: 7
+.....
+
+
+//Структура цикла do while подразумевает собой то, что выполнится условие хотя-бы один раз, даже если оно false, например:
+int k = 100;
+do {
+    cout << "Вывели"; //Не забудь указать использование русского языка как показано в "Прочие плюшки"
+} while (k < 90);
+//Здесь сработает только один раз, т.к. условие while изначально не правильно, но если сделать так:
+
+int k = 100;
+do {
+    cout << k << endl;
+    ++k;
+} while (k < 190); //Работать будет пока k не станет больше или равно 190
+`},
+    'операции':{code:`//|| - или
+//&& - и
+
+//запись
+bool is_trigger = true;
+if(is_trigger == true){
+...
+}
+//Равна записи
+if(is_trigger)...
+
+//и запись
+if(is_trigger == false){
+...
+}
+//Равна записи
+if(!is_trigger)...
+
+//Структура switch позволяет моментально и главное красиво оптяпать опрос переменной
+int num;
+num = 2
+switch (num) {
+case 0: {
+    cout << "0";
+    break;
+    }
+case 1: {
+    cout << "1";
+    break;
+    }
+case 2: { //Наш пацан
+    cout << "2";
+    break;
+    }
+}
+//Здесь будет моментальный опрос с приятным форматом на вид. Выведет чисо 2
+//В конце всех case можно прописать
+default: {
+    //Выполнится, если ни одно условие не подошло
+}
+switch (num) {
+case 0: {
+    cout << "0";
+    break;
+    }
+default: {
+    //Выполнится, если ни одно условие не подошло
+    }
+}
+
+//Пример использования:
+//Игра угай число:
+
+#include &lt;iostream&gt;
+#include &lt;time.h&gt; //Подключаем библиотеку time, у меня ошибка выдаётся. см. выше в разделе функции
+using namespace std;
+
+int main()
+{
+    setlocale(LC_ALL, "RU"); //Используем русский
+    srand(time(NULL)); //отрекаемся от времени для нормальной работы rand()
+    int myrandNumber = 1 + rand() % 10; //Придумываем рандомное число один раз
+    int chislo; //Задаём число, которое мы будем выводить в консоль
+    bool ygadal = false; //Переменная boolean на проверку, угадали или нет
+    do {
+        cout << "Введите числишко: "; //Пишемся с консолью
+        cin >> chislo; //Запрашиваем число
+        if (chislo == myrandNumber) { //Сравниваем, если да, то переменную bool ygadal ставим в true
+            cout << "Угадали!";
+            ygadal = true;
+        }
+    } while (!ygadal); //Ждём, когда ygadal станет true. Буквально "выполняемся, пока ygadal = false или !ygadal. ! - это не. То есть !ygadal читается как не угадал
+
+    return 0;
+}
+`},
+    'функции':{code:`
+rand() //- генерация рандомного числа, работает в диапозоне от 0 до 1 с плавающей точкой. Но можно использовать и в другом диапазоне без плавающей точки, при помощи такой запаси:
+
+#include &lt;time.h&gt;//Нужно импортировать библиотеку, если дало ошибку. Если не дало, то не нужно. А потом... То, что снизу
+
+srand(time(NULL)); //Указываем, что не зависим от времени, чтобы генерировать число. Иначе будет всегда 2
+1 + rand() % 20;
+
+//Здесь 1 + рандомное число, а % означает остаток, в нашем случае, остаток от деления на 20. Тогда диаппзон будет от 1 до 20. Можно сделать её int'ом (интом), если записать так: int number = 1 + rand() % 20;
+
+//Функция поиска данных в массиве. Если нужно проверить, есть ли в массиве такое значение. Структура:
+int n = sizeof(arr) / sizeof(arr[0]); //Переменная значения размера массива
+int* result; //переменная результата с ссылкой (звёздочка)
+//Проверяем
+        result = find(arr, arr + n, idx); //idx - значение которое ищем, например переменная
+        if (result != arr + n) {
+            //Если такое значение есть
+        }
+        else {
+            //Если такого нет
+        }
+` },
+'работа с файлами':{code:`1)
+#include &lt;iostream&gt;
+#include &lt;fstream&gt; //Библиотека дял работы с файлами (дял лёгкого запоминания это file stream или f stream или слитно <fstream>. Вот и выучили)
+using namespace std;
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    ofstream file("test.txt", ios_base::out); //Чтобы выучить здесь: outup file stream, по той-же схеме: ofstream
+    if (file.is_open()) {  //Может вызывать ошибки, по-этому проверяем, открыли ли мы файл
+        //Мы писали cout << "Hi"; для вывода в консоль, здесь тоже самое, только для записи в файл
+        file << "Hello World"; //Записали
+        file.close(); //Закрыли, чтобы не занимать оперативную память
+    }
+    //По итогу если у нас был файл, то в него запишется текст, если небыло, то создастся новый в папке проекта в проводнике, и только потом запишется текст
+    return 0;
+}
+
+
+2)
+#include &lt;iostream&gt;
+#include &lt;fstream&gt; //Библиотека дял работы с файлами (дял лёгкого запоминания это file stream или f stream или слитно <fstream>. Вот и выучили)
+using namespace std;
+
+int main()
+{
+    setlocale(LC_ALL, "RU");
+    ifstream file("test.txt"); //input file stream. Читаем данные из файла
+    if (file.is_open()) {
+        //string temp;
+        //Для чтения то-же самое, что и cin >> temp;
+        //file >> temp; //присваиваем значение из файла в string (только первое слово)
+        char temp[100];//Добавляем массив, т.к. читаем именно символы с файла, а не слова
+        file.getline(temp, 12);
+        file.close(); //Не забываем закрыть
+        for (int i = 0; i < 11; i++) {
+            cout << temp[i]; //Выводим массив символов в консоль, которые взяли из файла
+        }
+        //Итог - умеем брать символы из текстового файла
+    }
+    return 0;
+}
+}
+` },
+  };
+}
+function toKey(str){return str.toLowerCase().replaceAll("е","е");}
+</script>
+</body>
+</html>
