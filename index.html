@@ -18,7 +18,6 @@ html, body {
 body.dark { background: #0b1220; color: #f0f0f0; }
 body.light { background: #f0f0f0; color: #1a1a1a; }
 body.pink { background: #ffd9f6; color: #4b003b; }
-
 #themeToggle {
   position: fixed;
   top: 20px;
@@ -37,7 +36,6 @@ body.pink { background: #ffd9f6; color: #4b003b; }
   transition: all .3s;
 }
 #themeToggle:hover { transform: scale(1.1); }
-
 #panel {
   position: fixed;
   left: 5%;
@@ -68,7 +66,6 @@ body.pink #panel {
   background: linear-gradient(180deg, #ffcce8 0%, #ff99cc 100%);
   color: #4b003b;
 }
-
 #panelHeader {
   font-size: 5vw;
   font-weight: 600;
@@ -77,7 +74,6 @@ body.pink #panel {
 }
 body.light #panelHeader { border-color: #ccc; }
 body.pink #panelHeader { border-color: #e96cb6; }
-
 #panelBody {
   flex: 1;
   overflow-y: auto;
@@ -90,12 +86,10 @@ body.pink #panelHeader { border-color: #e96cb6; }
 }
 body.light #panelBody { color: #2b2b2b; }
 body.pink #panelBody { color: #660044; }
-
 .keyword { color: #4cc9f0; }
 .func { color: #f72585; }
 .comment { color: #888; }
 .number { color: #ffd166; }
-
 #closeBtn {
   position: absolute;
   top: 14px;
@@ -108,7 +102,6 @@ body.pink #panelBody { color: #660044; }
 body.light #closeBtn { color: #222; }
 body.pink #closeBtn { color: #4b003b; }
 #closeBtn:hover { transform: scale(1.2); }
-
 @media (max-width: 768px) {
   #panel {
     left: 3%;
@@ -128,24 +121,26 @@ body.pink #closeBtn { color: #4b003b; }
   <div id="panelHeader">Тема</div>
   <div id="panelBody"></div>
 </div>
-
 <script>
 let buttons=[],topics={},curTheme=0;
 const themes=['dark','light','pink'];
-let isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
+let isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 function setup(){
-  createCanvas(windowWidth, windowHeight);
+  createCanvas(windowWidth,windowHeight);
   textFont('Bahnschrift');
   textAlign(CENTER,CENTER);
   rectMode(CENTER);
   noStroke();
   initButtons();
   topics=createTopics();
+  const savedTheme=localStorage.getItem("theme");
+  if(savedTheme&&themes.includes(savedTheme)){
+    curTheme=themes.indexOf(savedTheme);
+    document.body.className=savedTheme;
+  }
 }
 function draw(){
   clear();
-  textAlign(CENTER,CENTER);
   background(getBackground());
   for(let b of buttons){
     fill(getButtonColor());
@@ -165,20 +160,16 @@ function drawMultilineText(str,x,y,boxWidth){
   let lines=[""];
   for(let w of words){
     let current=lines[lines.length-1];
-    if(textWidth(current+" "+w)>boxWidth) lines.push(w);
+    if(textWidth(current+" "+w)>boxWidth)lines.push(w);
     else lines[lines.length-1]=(current+" "+w).trim();
   }
   let totalH=lines.length*textLeading();
   let startY=y-totalH/2+textLeading()/2;
   fill(getTextColor());
-  for(let i=0;i<lines.length;i++) text(lines[i],x,startY+i*textLeading());
+  for(let i=0;i<lines.length;i++)text(lines[i],x,startY+i*textLeading());
 }
 function initButtons(){
-  let names=[
-    "Предполетная подготовка","Прочие плюшки","Переменные",
-    "Массивы","Функции","Создание своих функций",
-    "Циклы","Операции","Работа с файлами"
-  ];
+  let names=["Предполетная подготовка","Прочие плюшки","Переменные","Массивы","Функции","Создание своих функций","Циклы","Операции","Работа с файлами"];
   let cols=3,rows=3;
   let w=width/4,h=height/8;
   let startX=width/2-(cols-1)*(w+40)/2;
@@ -227,14 +218,16 @@ function closePanel(){
 }
 function toggleTheme(){
   curTheme=(curTheme+1)%themes.length;
-  document.body.className=themes[curTheme];
+  let theme=themes[curTheme];
+  document.body.className=theme;
+  localStorage.setItem("theme",theme);
 }
 function highlightCode(code){
   return code
-  .replace(/(\/\/.*)/g,'<span class="comment">\$1</span>')
-  .replace(/\b(int|float|double|if|else|for|while|return|void|auto|std|string|char)\b/g,'<span class="keyword">\$1</span>')
-  .replace(/([a-zA-Z_]\w*)\(/g,'<span class="func">\$1</span>(')
-  .replace(/([0-9]+)/g,'<span class="number">\$1</span>');
+  .replace(/(\/\/.*)/g,'<span class="comment">$1</span>')
+  .replace(/\b(int|float|double|if|else|for|while|return|void|auto|std|string|char)\b/g,'<span class="keyword">$1</span>')
+  .replace(/([a-zA-Z_]\w*)\(/g,'<span class="func">$1</span>(')
+  .replace(/([0-9]+)/g,'<span class="number">$1</span>');
 }
 function createTopics(){
   return {
